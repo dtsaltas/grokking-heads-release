@@ -1,0 +1,20 @@
+H1 log10 wq = 0.82 + -0.24 log10 m + +0.45 log10 l   (l/m exponent ratio -1.87)
+H1 log10 wk = 0.80 + -0.21 log10 m + +0.46 log10 l   (l/m exponent ratio -2.16)
+H1 log10 v  = 1.11 + +0.77 log10 m + +1.46 log10 l   (l/m exponent ratio +1.88)
+H1 log10 S  = 0.02 + -0.22 log10 m + +0.01 log10 l   (l/m exponent ratio -0.06)
+H8 log10 wq = 0.56 + -0.22 log10 m + +0.53 log10 l   (l/m exponent ratio -2.41)
+H8 log10 wk = 0.51 + -0.17 log10 m + +0.53 log10 l   (l/m exponent ratio -3.04)
+H8 log10 v  = 0.83 + +0.80 log10 m + +1.53 log10 l   (l/m exponent ratio +1.91)
+H8 log10 S  = -0.02 + -0.08 log10 m + +0.27 log10 l   (l/m exponent ratio -3.38)
+    m     l     d     v8    S8   ml2
+0.092 1.000 0.054  1.033 1.149 0.092
+0.354 1.000 0.145  2.881 1.090 0.354
+0.354 2.828 0.355 15.306 1.442 2.828
+1.000 0.354 0.095  1.327 0.695 0.125
+1.000 1.000 0.221  6.575 0.785 1.000
+1.000 2.828 0.623 33.159 1.240 8.000
+2.828 0.354 0.203  3.469 0.702 0.354
+2.828 1.000 0.433 15.440 0.913 2.828
+cell-level d vs log ml2: Spearman 0.98, Pearson r 0.96
+cell-level d vs log v8: Spearman 1.00, Pearson r 0.96
+cell-level d vs log S8: Spearman 0.38, Pearson r 0.41

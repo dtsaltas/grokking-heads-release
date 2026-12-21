@@ -1,0 +1,8 @@
+torch>=2.1
+numpy>=1.26
+scipy>=1.11
+pandas>=2.0
+matplotlib>=3.7
+pytest>=7          # optional; tests also run as `python -m tests.test_model`
+# optional cross-check of the in-repo Cox implementation:
+# lifelines>=0.28

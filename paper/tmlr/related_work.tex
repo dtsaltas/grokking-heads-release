@@ -1,0 +1,29 @@
+
+\paragraph{Grokking and its explanations.}
+Grokking, a long delay between fitting the training set and generalising, was reported on small algorithmic datasets by \citet{power2022grokking}.
+Proposed explanations include the slow emergence of structured representations \citep{liu2022effective}, a mismatch between training and test losses as a function of weight norm \citep{liu2022omnigrok}, a competition between a slower but more efficient generalising circuit and a faster memorising one \citep{varma2023circuit}, a transition from lazy to feature-learning dynamics \citep{kumar2024grokking}, early- and late-phase implicit biases with large initialisation and small weight decay \citep{lyu2024dichotomy}, late-stage optimiser instabilities \citep{thilak2024slingshot}, pattern-learning speeds that also cover double descent \citep{davies2023unifying}, and floating-point softmax saturation \citep{prieto2025grokking}.
+Related phenomena appear in other settings, including non-neural models \citep{mallinar2025emergence} and ordinary deep networks \citep{humayun2024deep}.
+These accounts are mostly stated for the optimisation or the loss landscape, and they do not predict how a discrete architectural choice such as head count should enter. We measure that dependence directly.
+
+\paragraph{Mechanisms for modular addition.}
+Trained networks implement modular addition with Fourier features \citep{nanda2023progress,gromov2023grokking}, and in transformers the circuit forms gradually before the test loss drops \citep{nanda2023progress}.
+\citet{zhong2023clock} describe two algorithms, ``clock'' and ``pizza'', and associate them with learnable and uniform attention respectively; later work argues that both reflect one abstract algorithm with equivalent representations \citep{mccracken2025universal,moisescupareja2025geometry}.
+These papers characterise the solution reached. We study how quickly it is reached, and we do not analyse the circuits themselves.
+
+\paragraph{Architectural interventions on grokking.}
+Several recent studies we position against are preprints that have not yet been peer reviewed; we mark them as such.
+\citet{yildirim2026geometric} (preprint) report that a spherical residual stream with a fixed-temperature unembedding and, separately, replacing learned attention with a uniform distribution each remove the delay, in a four-head, three-token model.
+\citet{hampton2026dissecting} (preprint) factorially separate components of a related spherical configuration and find that, without weight decay, fast generalisation needs both the residual projection and a normalised readout.
+\citet{song2026how} model the effect of model size as a competition between memorisation and generalisation timescales; they list head count among the architectural choices they did not vary.
+In our setting, forcing uniform attention shortens grokking time by 25 to 38\% (KM medians) but does not remove the delay. Our recipe differs from that of \citet{yildirim2026geometric}: two input tokens with mean pooling instead of three tokens read out at the final position, post-LayerNorm, biases in all projections, and $\beta_2=0.999$ in the uniform-attention arm (they use 0.98 for that arm). We vary head count and head dimension, which these studies hold fixed.
+
+\paragraph{Scale, initialisation and learning rates.}
+Initialisation and weight scale are established controls of grokking \citep{liu2022omnigrok,kumar2024grokking,lyu2024dichotomy}, and the output-logit scale has been tied to the delay under cross-entropy \citep{prieto2025grokking,khanh2026weightnorm}.
+Outside grokking, growth of attention logits and collapse of attention entropy are known sources of transformer instability, and they are commonly countered by normalising queries and keys or by lowering their effective learning rate \citep{dehghani2023scaling,zhai2023stabilizing,wortsman2024smallscale}.
+The embedding layer has also been implicated: \citet{alquboj2025embedding} (preprint) speed up grokking with an embedding-specific learning rate, and in a post hoc test \citet{hampton2026dissecting} (preprint) find that shrinking the initial embeddings sixteenfold takes their weight-decay baseline from 0 to 10 of 10 runs generalising. Our finding that both head counts grok sooner with small embeddings agrees with this. We did not find prior work that links the attention-logit scale or the query--key learning rate to grokking time, or that links any of these settings to head count. Here they moderate a head-count effect: it is absent with small embeddings, shrinks to a few per cent with strongly down-scaled attention logits, and grows with the query--key learning rate.
+
+\paragraph{Multi-head attention and head count.}
+Many heads in trained models can be pruned with little loss \citep{michel2019sixteen,voita2019analyzing}.
+At a fixed embedding size, more heads mean smaller heads, which can create a low-rank bottleneck \citep{bhojanapalli2020lowrank}, and \citet{amsel2025quality} prove a separation in which a single full-rank head succeeds where many low-rank heads need exponentially many. \citet{yu2025headcount} give approximation bounds in which too few heads is costly.
+\citet{verma2026weightdecay} (preprint) vary head count at fixed width as a way to scan head dimension, but they measure the amplitude of head differentiation and not grokking time.
+These results concern representational capacity or pruning after training. Ours concerns optimisation speed: at fixed width, one head groks faster than eight, and the cost of extra heads depends on head size rather than on total attention width.

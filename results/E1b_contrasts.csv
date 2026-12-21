@@ -1,0 +1,2 @@
+a,b,n_a,n_b,grok_a,grok_b,logrank_z,perm_p,median_ratio,median_ratio_lo,median_ratio_hi,rmst_ratio,rmst_ratio_lo,rmst_ratio_hi,frac,family,p_holm
+1,8,20,20,20,20,-4.767909660053833,0.0001999600079984003,1.2459016393442623,1.09375,1.2881355932203389,1.2270531400966183,1.1539062348946247,1.3056545527223646,0.25,8v1 per fraction,0.0001999600079984003

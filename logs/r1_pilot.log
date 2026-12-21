@@ -1,0 +1,21 @@
+R1p: 20 selected, 0 done/skipped, 20 to run, workers=4
+[R1p 1/20] H1|ab=causal|b2=0.999 seed=1002 grok=2250 cens=False wall=28.63s | elapsed 0.5m eta 9.6m
+[R1p 2/20] H1|ab=causal|b2=0.999 seed=1000 grok=2400 cens=False wall=30.25s | elapsed 0.5m eta 4.8m
+[R1p 3/20] H1|ab=causal|b2=0.999 seed=1001 grok=2650 cens=False wall=30.72s | elapsed 0.5m eta 3.1m
+[R1p 4/20] H1|ab=causal|b2=0.999 seed=1003 grok=2900 cens=False wall=35.91s | elapsed 0.6m eta 2.5m
+[R1p 5/20] H1|ab=causal|b2=0.999 seed=1004 grok=2050 cens=False wall=25.62s | elapsed 0.9m eta 2.8m
+[R1p 6/20] H8|ab=causal|b2=0.999 seed=1000 grok=5800 cens=False wall=118.83s | elapsed 2.5m eta 5.9m
+[R1p 7/20] H8|ab=causal|b2=0.999 seed=1003 grok=4950 cens=False wall=102.68s | elapsed 2.6m eta 4.9m
+[R1p 8/20] H8|ab=causal|b2=0.999 seed=1002 grok=5900 cens=False wall=121.43s | elapsed 2.7m eta 4.0m
+[R1p 9/20] H8|ab=causal|b2=0.999 seed=1001 grok=6350 cens=False wall=129.56s | elapsed 2.7m eta 3.3m
+[R1p 10/20] H1|ab=causal|b2=0.98 seed=1000 grok=2850 cens=False wall=34.4s | elapsed 3.2m eta 3.2m
+[R1p 11/20] H1|ab=causal|b2=0.98 seed=1002 grok=3400 cens=False wall=40.65s | elapsed 3.4m eta 2.8m
+[R1p 12/20] H1|ab=causal|b2=0.98 seed=1001 grok=4000 cens=False wall=47.84s | elapsed 3.4m eta 2.3m
+[R1p 13/20] H1|ab=causal|b2=0.98 seed=1003 grok=3850 cens=False wall=47.23s | elapsed 4.0m eta 2.2m
+[R1p 14/20] H1|ab=causal|b2=0.98 seed=1004 grok=3250 cens=False wall=40.47s | elapsed 4.1m eta 1.7m
+[R1p 15/20] H8|ab=causal|b2=0.999 seed=1004 grok=5100 cens=False wall=101.09s | elapsed 4.2m eta 1.4m
+[R1p 16/20] H8|ab=causal|b2=0.98 seed=1000 grok=9050 cens=False wall=190.46s | elapsed 6.6m eta 1.7m
+[R1p 17/20] H8|ab=causal|b2=0.98 seed=1003 grok=7500 cens=False wall=161.86s | elapsed 6.9m eta 1.2m
+[R1p 18/20] H8|ab=causal|b2=0.98 seed=1001 grok=9000 cens=False wall=188.22s | elapsed 7.1m eta 0.8m
+[R1p 19/20] H8|ab=causal|b2=0.98 seed=1002 grok=10650 cens=False wall=203.59s | elapsed 7.4m eta 0.4m
+[R1p 20/20] H8|ab=causal|b2=0.98 seed=1004 grok=7350 cens=False wall=65.9s | elapsed 7.7m eta 0.0m

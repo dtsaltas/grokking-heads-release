@@ -1,0 +1,39 @@
+### E3 Cox models (centred covariates; log hazard per doubling; negative = slower). POST HOC.
+
+| model | AIC | coef | model_se | seed_boot_95CI | dAIC |
+|---|---|---|---|---|---|
+| log2 H + log2 d_head + interaction | 2147 | -0.428, +0.242, -0.304 | 0.047, 0.044, 0.032 | [-0.497, -0.375], [+0.187, +0.309], [-0.350, -0.268] | 0 |
+| log2 H + log2 d_head | 2233 | -0.358, +0.227 | 0.050, 0.048 | [-0.416, -0.310], [+0.191, +0.265] | 86.5 |
+| log2 H only | 2254 | -0.243 | 0.042 | [-0.300, -0.196] | 107 |
+| log2(H*d_head) (total width) | 2281 | -0.059 | 0.025 | [-0.088, -0.030] | 134 |
+| log2 d_head only | 2284 | +0.068 | 0.042 | [+0.042, +0.096] | 137 |
+
+### Head-count effect at each head size (seed-cluster bootstrap 95% CI). POST HOC.
+
+| d_head | cox_coef_log2H | cox_lo | cox_hi | slope_logtime_per_doubling | slope_lo | slope_hi |
+|---|---|---|---|---|---|---|
+| 8 | 0.352 | 0.227 | 0.52 | -0.0322 | -0.0502 | -0.0143 |
+| 16 | -0.243 | -0.574 | -0.0234 | 0.0292 | 0.00384 | 0.053 |
+| 32 | -0.424 | -0.624 | -0.283 | 0.054 | 0.0324 | 0.0777 |
+| 64 | -0.802 | -1.31 | -0.609 | 0.101 | 0.0818 | 0.118 |
+| 128 | -1.08 | -1.28 | -0.874 | 0.116 | 0.0888 | 0.14 |
+
+### E1 hazard ratio per doubling of H (stratified by fraction): 0.584, seed-cluster bootstrap 95% CI [0.513, 0.641] (log: -0.537 [-0.667, -0.445]). POST HOC.
+
+### Same-seed repeat from existing data (E1 vs E9 base; identical code path, different sessions): n = 40, |delta t| median 150, p90 455, max 600; identical 20%; r = 0.90. POST HOC.
+[figure] results/R1_gates.png
+
+### Exploratory: input dependence of attention early in training (dotted lines: median grok step)
+
+| cell | H | median_gate_std_steps_0_1000 | median_grok |
+|---|---|---|---|
+| base (emb 1, mult 1) | 1 | 0.165 | 3350 |
+| base (emb 1, mult 1) | 8 | 0.22 | 4100 |
+| sharper (mult 2.83) | 1 | 0.231 | 3600 |
+| sharper (mult 2.83) | 8 | 0.279 | 5225 |
+| softer (mult 0.092) | 1 | 0.129 | 3150 |
+| softer (mult 0.092) | 8 | 0.177 | 3125 |
+| emb 0.3 | 1 | 0.136 | 2725 |
+| emb 0.3 | 8 | 0.192 | 2975 |
+| emb 0.3, mult 10.9 | 1 | 0.184 | 3075 |
+| emb 0.3, mult 10.9 | 8 | 0.253 | 4825 |

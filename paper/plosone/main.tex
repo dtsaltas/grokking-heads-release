@@ -1,0 +1,385 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[top=0.85in,left=2.75in,footskip=0.75in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{changepage}
+\usepackage{textcomp,marvosym}
+\usepackage{cite}
+\usepackage{nameref,hyperref}
+\usepackage[right]{lineno}
+\usepackage[nopatch=eqnum]{microtype}
+\DisableLigatures[f]{encoding = *, family = * }
+\usepackage[table]{xcolor}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\raggedright
+\setlength{\parindent}{0.5cm}
+\textwidth 5.25in
+\textheight 8.75in
+\usepackage[aboveskip=1pt,labelfont=bf,labelsep=period,justification=raggedright,singlelinecheck=off]{caption}
+\renewcommand{\figurename}{Fig}
+\bibliographystyle{plos2025}
+\makeatletter
+\renewcommand{\@biblabel}[1]{\quad#1.}
+\makeatother
+\usepackage{lastpage,fancyhdr,graphicx}
+\pagestyle{fancy}
+\fancyhf{}
+\rfoot{\thepage/\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrule}{\hrule height 2pt \vspace{2mm}}
+\fancyheadoffset[L]{2.25in}
+\fancyfootoffset[L]{2.25in}
+\lfoot{\today}
+
+\newcommand{\Hh}{H}
+\newcommand{\dhead}{d_{\text{head}}}
+\newcommand{\dmodel}{d_{\text{model}}}
+
+\begin{document}
+\vspace*{0.2in}
+
+\begin{flushleft}
+{\Large
+\textbf{More attention heads slow grokking when attention logits start large}
+}
+\newline
+\\
+Dean Tsaltas\textsuperscript{1*}
+\\
+\bigskip
+\textbf{1} Global Center for Advanced Studies, Dublin, Ireland
+\\
+\bigskip
+* dean.tsaltas@nscc.ca
+
+\end{flushleft}
+
+\section*{Abstract}
+Grokking is usually studied with the number of attention heads held fixed. We vary it and find that head count changes grokking time when attention logits start large, and hardly at all when they start small. In a one-layer transformer trained with AdamW on modular addition, with PyTorch-default embedding initialisation (standard deviation 1.0) and standard $d_{\text{head}}^{-1/2}$ logit scaling, eight heads take 20 to 30\% longer to grok than one (ratio of median grokking times) across three training fractions and two moduli. The slowdown replicates on two sets of fresh seeds (geometric means of paired ratios 1.30 and 1.25), at twice the model width (1.31) and in a three-token causal model (2.18). With small embeddings (standard deviation 0.1 or below, a range that includes the initialisations used by later mechanistic studies), the two head counts finish within roughly 50 steps of each other on average, so grokking times from codebases with different embedding initialisations may not be comparable. Down-scaling the attention logits about elevenfold shrinks the slowdown to a few per cent. Where logits start large, the slowdown grows with an attention-logit multiplier $m$ and, more strongly, with a query--key learning-rate multiplier $\ell$. In a pre-registered test on fresh seeds it rose with $m\ell^2$, a combination found post hoc, by a factor of 1.30 per tenfold increase. An AdamW argument about the trained attention-logit scale had suggested this combination, but direct measurement contradicts it: attention sharpens with $\ell$ but not with $m$, because the query--key weights shrink as $m$ grows. With uniform attention the head-count dependence vanishes and grokking is faster, although the delay remains. In a post hoc analysis, head count and head dimension interact. Code, per-run data and the frozen analysis plans of four pre-registered experiments (1,710 confirmatory runs) are publicly available.
+
+\clearpage
+\newgeometry{top=0.85in,left=1in,right=1in,footskip=0.75in}
+\linenumbers
+
+\section*{Introduction}
+\label{sec:intro}
+
+Grokking~\cite{power2022grokking} is a clean laboratory for studying how and when neural networks move from memorisation to generalisation. Its standard testbed, a small transformer trained on modular arithmetic, is now well understood mechanistically: networks that generalise implement Fourier-feature algorithms~\cite{nanda2023progress,zhong2023clock,gromov2023grokking}, and the delay has been tied to weight norm, circuit efficiency and the transition from lazy to rich training dynamics~\cite{liu2022omnigrok,varma2023circuit,kumar2024grokking}. Architectural choices are known to change the delay~\cite{yildirim2026geometric,hampton2026dissecting}, and so are the scale of the initialisation and of the output logits~\cite{kumar2024grokking,prieto2025grokking}. But one basic choice is almost never varied: the number of attention heads. Standard setups use four~\cite{nanda2023progress,yildirim2026geometric}. We are not aware of a study that sweeps head count and measures grokking time; the one grokking study we found that varies head count measures how much heads differentiate, not when the model generalises~\cite{verma2026weightdecay} (section ``\nameref{sec:related}'').
+
+Head count is also a confounded variable. At a fixed model width $\dmodel$, adding heads shrinks each one: eight heads at $\dmodel=128$ are eight heads of dimension 16. Theory outside grokking suggests that many low-rank heads can be worse than a few full-rank ones~\cite{amsel2025quality,bhojanapalli2020lowrank}. A head-count effect could therefore be a head-dimension effect. We separate the two, and we ask what the effect depends on.
+
+We study a one-layer transformer on modular addition and treat grokking time as a survival outcome: censoring-aware, paired by seed, with analyses frozen before the confirmatory runs. Our contributions are:
+
+\begin{enumerate}
+    \item \textbf{One head groks faster than eight} at fixed width, by a factor of 1.2 to 1.3 (KM median ratio), across three training fractions and two moduli. The effect replicates on fresh seeds, at twice the width, and in a three-token causal variant with readout at ``='', where it is larger (geometric-mean ratio 2.18 against 1.30; section ``\nameref{sec:effect}''). The same proportional slowdown costs 215 to 2,452 extra steps, depending on how long grokking takes.
+    \item \textbf{Head count and head dimension interact.} The cost of extra heads grows with head size and is reversed at head dimension 8. Total attention width does not explain the pattern (section ``\nameref{sec:decouple}''; post hoc).
+    \item \textbf{Uniform attention removes the head-count dependence} and groks faster than either learned variant, although the delay remains (section ``\nameref{sec:uniform}'').
+    \item \textbf{The slowdown depends on the attention-logit multiplier and the query--key learning rate.} It is absent with small embeddings (std 0.1 or below, where the head counts finish within roughly 50 steps of each other on average; section ``\nameref{sec:scale}''), shrinks to a few per cent with strongly down-scaled attention logits (2\% and 6\% in two sets of seeds), and grows with up-scaled logits and, more strongly, with a larger query--key learning rate; raising the multiplier while lowering the learning rate by the same factor reduces it. The slowdown follows $m\ell^2$ (found post hoc, replicated on fresh seeds), but measured attention sharpness does not, which rules out the trained-logit-scale account we first proposed. Output-logit scale is known to affect the grokking delay~\cite{prieto2025grokking,khanh2026weightnorm}; here the attention side moderates a head-count effect (section ``\nameref{sec:scale}'').
+\end{enumerate}
+
+The effect ranges from absent to about twofold depending on the recipe, and we make no claim about large models. Our aim is narrower: a carefully measured, reproducible fact about a widely used testbed, with a map of the conditions under which it holds.
+
+\section*{Materials and methods}
+\label{sec:setup}
+
+\subsection*{Task}
+Modular addition $(a+b) \bmod p$ with $p=97$ (primary) and $p=113$. The $p^2$ pairs are split into training and held-out sets by a seed-controlled permutation. Training sets are nested across fractions for a given seed. We use training fractions of 15\%, 25\% and 50\%; 25\% is the default.
+
+\subsection*{Model}
+Unless stated otherwise, a one-layer transformer reads a sequence of \emph{two} tokens $[a, b]$ with learned token and position embeddings (initial std 1.0, the PyTorch default). It has one multi-head self-attention block (bidirectional, with biases), a ReLU MLP ($d_{\text{ff}}=512$), post-LayerNorm residual connections, mean pooling over the two positions, and a linear readout. With two keys, each head's attention pattern is a single gate per query position. With $\dmodel=128$ the model has 223,457 parameters at $p=97$. With $\Hh$ heads and $\dhead=\dmodel/\Hh$ every module has the same shape for every $\Hh$, so \emph{the same seed gives identical initial weights for all head counts}; only the grouping into heads differs. Attention logits are scaled by $\dhead^{-1/2}$. Section ``\nameref{sec:effect}'' also tests $\dmodel=256$ and a three-token causal variant, and section ``\nameref{sec:decouple}'' sets $\dhead$ independently of $\Hh$.
+
+\subsection*{Training}
+Full-batch AdamW~\cite{loshchilov2019decoupled}, learning rate $10^{-3}$, $\beta=(0.9, 0.999)$, weight decay 1.0, for 15,000 steps (30,000 in later experiments; Table~\ref{tab:runs}). Held-out accuracy is evaluated every 50 steps.
+
+\begin{table}[!ht]
+\centering
+\small
+\caption{\textbf{Experiments.} All use $p=97$, 25\% training data, $\dmodel=128$ and two tokens unless stated. Seeds 0--19 (or 0--9) are reused across arms and experiments; the fresh-seed arm uses seeds 20--39 and the sharpness experiment seeds 40--59.}
+\label{tab:runs}
+\begin{tabular}{llrr}
+\toprule
+Experiment & Design & Seeds & Runs \\
+\midrule
+Head-count sweep & $\Hh\in\{1,2,4,8\}$ $\times$ fraction $\in\{15,25,50\}\%$ & 20 & 240 \\
+Second modulus & $p=113$, $\Hh\in\{1,8\}$ & 20 & 40 \\
+Decoupling grid & $\Hh\in\{1,\dots,16\}$ $\times$ $\dhead\in\{8,\dots,128\}$ & 10 & 250 \\
+Uniform attention & $\Hh\in\{1,8\}$, attention fixed to uniform & 20 & 40 \\
+Recipe variants & 7 one-factor variants $\times$ $\Hh\in\{1,8\}$ & 10 & 140 \\
+Scale (pre-reg.) & 8 (embedding std, logit multiplier) cells $\times$ $\Hh\in\{1,8\}$ & 20 & 320 \\
+Revision (pre-reg.) & fresh seeds (run twice); $\dmodel=256$; 3 tokens, causal; & 20 & 360 \\
+ & 5 (logit multiplier, q/k learning rate) cells; all $\times$ $\Hh\in\{1,8\}$ & & \\
+Sharpness (pre-reg.) & 8 (logit multiplier, q/k learning rate) cells $\times$ $\Hh\in\{1,8\}$, seeds 40--59 & 20 & 320 \\
+\midrule
+Total (confirmatory) & & & 1,710 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Grokking time}
+The first of three consecutive evaluations with held-out accuracy $\ge 0.99$. Runs that never reach it are right-censored at the budget. All 1,710 confirmatory runs grokked, so censoring plays no role in the results, but the analysis is censoring-aware by design. All runs reach 99\% training accuracy by step 250 (by step 150 outside the sharpness experiment), so grokking time is, to within 250 steps, the length of the post-memorisation delay.
+
+\subsection*{Statistics}
+Every comparison is paired by seed: the same split and, where shapes allow, the same initial weights. ``Median'' always means the Kaplan--Meier (KM) median; we also report restricted mean survival time (RMST)~\cite{kaplan1958nonparametric,royston2013restricted}. The pre-registered tests are paired permutation tests within seeds; for the later experiments the per-seed statistic is $d=\log(t_8/t_1)$, tested by sign flips over seeds and summarised as the geometric-mean ratio $e^{\bar d}$. Model comparison uses Cox proportional hazards~\cite{cox1972regression} and AIC~\cite{akaike1974new}. Because seeds are shared across cells, every pooled estimate (Cox coefficients, hazard ratios) gets a 95\% interval from a bootstrap that resamples seeds. We apply Holm's correction within each family of contrasts~\cite{holm1979simple}. A ``no effect'' statement requires the 95\% interval for the RMST ratio to lie inside $[0.91, 1.10]$, a margin of about $\pm 10\%$ on the log scale, fixed before any confirmatory run as the smallest effect of interest. Otherwise a non-significant result is called inconclusive. Permutation $p$-values have a floor of $1/(n_{\text{perm}}+1)$.
+
+\subsection*{Three ratio estimators}
+We summarise the H8/H1 slowdown in three ways and name the estimator wherever more than one appears: the \emph{KM median ratio} $\tilde t_8/\tilde t_1$; the \emph{ratio of means}, reported as the RMST ratio (a ratio of restricted means, which equals $\bar t_8/\bar t_1$ when no run is censored, as in every cell where we compare the three); and the \emph{geometric-mean ratio} $e^{\bar d}$, the geometric mean of the paired per-seed ratios $t_8/t_1$. They estimate different things and need not agree. The median ratio compares typical runs. The ratio of means is driven by slow seeds. The geometric-mean ratio is the typical within-seed ratio.
+
+\subsection*{Run-to-run noise}
+GPU kernels are not bit-for-bit deterministic, and training amplifies small differences. In a direct repeat of 40 configurations (20 fresh seeds, $\Hh\in\{1,8\}$), grokking times differed by a median of 250 steps (90th percentile 505, maximum 700; correlation 0.91; 10\% identical). The geometric-mean H8/H1 ratio was 1.30 in the first run and 1.32 in the repeat. Re-runs of seeds 0--19 in two earlier experiments differed by similar amounts (median 150, maximum 600 steps). Re-runs of the same seed indices in different experiments are therefore not independent replications, and we do not call them that.
+
+\subsection*{Protocol}
+The base recipe was chosen in a pilot on seeds $\ge 1000$, disjoint from all confirmatory seeds (\nameref{S1_Appendix}). Before any confirmatory run, the run list, analysis code and a table of allowed claims were frozen in a git tag. Three later experiments were pre-registered the same way after the earlier results were known: the scale experiment (section ``\nameref{sec:scale}''); a revision experiment with fresh seeds, a second width, a three-token model and a temperature/learning-rate decomposition (Sections~\ref{sec:effect} and~\ref{sec:scale}); and a sharpness experiment on fresh seeds that tests a post hoc account of the revision results (section ``\nameref{sec:scale}''). ``Pre-registered'' here means frozen in version control before data collection (in the spirit of~\cite{nosek2018preregistration,hofman2023preregistration}); the frozen documents and tags are archived with the code release. Analyses added after seeing data are labelled post hoc or exploratory. Table~\ref{tab:runs} lists the experiments, and \nameref{S1_Appendix} lists every deviation.
+
+\subsection*{Code and data availability}
+Code, configurations, per-run summaries for all 1,710 confirmatory and 100 pilot and diagnostic runs, analysis scripts, the four frozen analysis plans with their allowed-claims tables, and a log of every deviation are released at \url{https://github.com/dtsaltas/grokking-heads-release} and archived at Zenodo (DOI: \textbf{[DOI to be added]}). Every run records the code commit and whether the working tree was clean. All confirmatory runs came from clean, tagged commits. Every table and figure regenerates from the per-run CSVs without retraining, except the training-dynamics figure, which uses the logged diagnostics (also released). Hardware: one laptop RTX 4090 GPU; the revision experiment took 85 minutes with four parallel workers.
+
+\subsection*{Use of AI tools}
+Large language model assistants (Claude, Anthropic; GitHub Copilot) were used to write and debug code, to draft and edit the text, and to produce simulated reviews of earlier drafts. They also contributed to the design and analysis: they proposed some of the statistical methods, helped draft the pre-registrations and suggested the $m\ell^2$ account. The author made the final decisions on experiments, analyses and claims, and take full responsibility for the content. \textbf{[TO CONFIRM BY THE AUTHOR:]} Every number, table and figure in the paper was regenerated from the released code and per-run data, and every cited work was checked against its source.
+
+\section*{Results}
+
+\subsection*{One head groks faster than eight}
+\label{sec:effect}
+
+Fig~\ref{fig:headcount} and Table~\ref{tab:headcount} show grokking time for $\Hh\in\{1,2,4,8\}$ at three training fractions, 20 seeds each. The pre-registered primary contrast is $\Hh=8$ against $\Hh=1$ (120 runs, 60 seed-by-fraction pairs). Per fraction, the H8/H1 KM median ratio is 1.32 (95\% CI 1.17--1.47) at 15\%, 1.21 (1.13--1.37) at 25\% and 1.23 (1.12--1.29) at 50\%, all significant after Holm correction (paired permutation, adjusted $p \le 0.0008$). Pooled over fractions with a Cox model stratified by fraction, the hazard ratio per doubling of $\Hh$ is 0.58, with a seed-bootstrap 95\% interval of 0.51--0.64. The result holds for every grokking threshold from 50\% to 99\% held-out accuracy (ratios of means, as RMST ratios, 1.26 to 1.33). The dependence is not linear in $\log \Hh$: two heads are close to one (KM median ratio 1.02, pooled over fractions), and the slowdown becomes clear from four heads.
+
+\begin{table}[!ht]
+\centering
+\small
+\caption{\textbf{KM median grokking step in the head-count sweep ($p=97$; 20 seeds per cell).}}
+\label{tab:headcount}
+\begin{tabular}{lrrrr}
+\toprule
+Fraction & $\Hh=1$ & $2$ & $4$ & $8$ \\
+\midrule
+15\% & 8,500 & 8,200 & 9,650 & 11,250 \\
+25\% & 3,400 & 3,450 & 3,700 & 4,100 \\
+50\% & 1,100 & 1,200 & 1,350 & 1,350 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!h]
+\caption{\textbf{Grokking time against head count ($p=97$, $\dmodel=128$, $\dhead=128/\Hh$).} Left: fraction of seeds that have grokked, at 25\% data. Middle: KM median grokking step against training fraction (log scale). Right: $\Hh=8$ / $\Hh=1$ KM median ratio with paired-bootstrap 95\% intervals.}
+\label{fig:headcount}
+\end{figure}
+
+\subsubsection*{Fresh seeds, a second modulus and a second width}
+The pre-registered revision experiment tested the base contrast (25\% data, budget 30,000) on 20 seeds never used before (seeds 20--39, new splits and initial weights): geometric-mean ratio 1.30 (95\% CI 1.22--1.37), with medians of 3,250 and 4,050 steps. At $\dmodel=256$ ($\dhead$ 256 and 32, $d_{\text{ff}}=1024$) the geometric-mean ratio is 1.31 (1.22--1.42). On $p=113$ (same seed indices, but a different task, so splits and embeddings differ) the KM median ratio is 1.25 (1.09--1.29).
+
+\subsubsection*{A three-token causal model}
+The grokking literature usually feeds $[a, b, =]$ with causal attention and reads out at ``=''. With our recipe and a two-token input, causal attention did not grok in the pilot (\nameref{S1_Appendix}). A three-token causal model with readout at ``='' does grok, and we added it to the revision experiment (30\% data, otherwise the base recipe). There the slowdown is larger: medians 2,650 ($\Hh=1$) and 5,450 ($\Hh=8$), geometric-mean ratio 2.18 (2.04--2.33). This model differs from the base in four respects at once (third token, causal mask, readout, 30\% data), so we do not attribute the larger effect to any one of them; in the head-count sweep a larger training fraction shrinks the gap, so the move from 25\% to 30\% is unlikely to explain it. All five revision tests were significant (Holm-adjusted $p<0.001$). The effect is a shift of the distribution rather than a sign in every seed: $t_8>t_1$ in 18 of 20 fresh seeds, 19 of 20 at $\dmodel=256$ and 20 of 20 in the three-token model.
+
+\subsubsection*{The same ratio, very different costs}
+At fixed width under the base recipe, the slowdown is a fairly stable proportion of grokking time, but its cost in training steps is not. Table~\ref{tab:additive} sets the three ratio estimators next to the mean paired difference $t_8-t_1$. In the head-count sweep the geometric-mean ratio is 1.29, 1.25 and 1.19 at 15\%, 25\% and 50\% data, and it is 1.23 to 1.31 on the second modulus, the fresh seeds and the wider model. In these rows the three estimators differ by at most 0.05. Grokking time itself falls about eightfold from 15\% to 50\% data (KM median 8,500 to 1,100 steps for $\Hh=1$). The same proportional slowdown therefore costs the eight-head model 2,452 extra steps on average at 15\% (95\% CI 1,708--3,278), 842 at 25\% and 215 at 50\% (102--328), an elevenfold range. A ratio of about 1.25 means a few hundred steps in a fast regime and thousands in a slow one. The rows from the scale experiment (section ``\nameref{sec:scale}'') show the other side. Where the ratio is near 1, the mean differences are between $-48$ and 72 steps. Where it is 1.44 to 1.62, with the one-head model at 3,050 to 3,600 steps, the difference is about 1,700 to 1,850 steps.
+
+\begin{table}[!ht]
+\centering
+\caption{\textbf{The H8/H1 slowdown as a ratio, by estimator, and as an absolute cost (20 seeds per arm; no run is censored).} KM medians; KM median ratio; ratio of means $\bar t_8/\bar t_1$ (here equal to the RMST ratio); geometric mean $e^{\bar d}$ of the paired per-seed ratios; mean paired difference $t_8-t_1$ in steps. CIs are bootstrap 95\% intervals over seeds. 25\% data, embedding std 1.0 and logit multiplier 1 unless stated.}
+\label{tab:additive}
+\setlength{\tabcolsep}{4pt}\footnotesize
+\begin{tabular}{lrrrrrr}
+\toprule
+& \multicolumn{2}{c}{KM median} & KM median & Ratio of & Geometric-mean & \\
+Setting & $\Hh=1$ & $\Hh=8$ & ratio & means & ratio (95\% CI) & $t_8-t_1$ (95\% CI) \\
+\midrule
+\multicolumn{7}{l}{\emph{Head-count sweep and second modulus}} \\
+$p=97$, 15\% & 8,500 & 11,250 & 1.32 & 1.29 & 1.29 (1.19--1.41) & 2,452 (1,708, 3,278) \\
+$p=97$, 25\% & 3,400 & 4,100 & 1.21 & 1.25 & 1.25 (1.19--1.32) & 842 (652, 1,030) \\
+$p=97$, 50\% & 1,100 & 1,350 & 1.23 & 1.19 & 1.19 (1.08--1.30) & 215 (102, 328) \\
+$p=113$ & 3,050 & 3,800 & 1.25 & 1.23 & 1.23 (1.16--1.31) & 705 (490, 915) \\
+\multicolumn{7}{l}{\emph{Revision experiment}} \\
+fresh seeds 20--39 & 3,250 & 4,050 & 1.25 & 1.30 & 1.30 (1.22--1.37) & 972 (738, 1,182) \\
+\quad same, repeated & 3,150 & 4,300 & 1.37 & 1.32 & 1.32 (1.26--1.38) & 1,028 (848, 1,215) \\
+$\dmodel=256$ & 2,750 & 3,550 & 1.29 & 1.32 & 1.31 (1.22--1.42) & 880 (618, 1,180) \\
+3 tokens, causal, readout ``='', 30\% & 2,650 & 5,450 & 2.06 & 2.19 & 2.18 (2.04--2.33) & 3,060 (2,738, 3,370) \\
+\multicolumn{7}{l}{\emph{Scale experiment (section ``\nameref{sec:scale}'')}} \\
+emb 0.02 & 1,700 & 1,650 & 0.97 & 1.02 & 1.02 (0.98--1.07) & 32 ($-45$, 105) \\
+emb 0.1 & 2,150 & 2,050 & 0.95 & 0.98 & 0.98 (0.93--1.03) & $-48$ ($-158$, 75) \\
+mult 0.092 & 3,100 & 3,100 & 1.00 & 1.02 & 1.02 (0.99--1.06) & 72 ($-30$, 172) \\
+base & 3,300 & 4,050 & 1.23 & 1.22 & 1.22 (1.15--1.29) & 730 (525, 932) \\
+mult 2.83 & 3,600 & 5,200 & 1.44 & 1.46 & 1.46 (1.40--1.53) & 1,678 (1,460, 1,895) \\
+emb 0.3, mult 10.9 & 3,050 & 4,750 & 1.56 & 1.62 & 1.62 (1.51--1.75) & 1,842 (1,555, 2,115) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Head count and head dimension interact}
+\label{sec:decouple}
+
+At fixed width, $\Hh$ and $\dhead$ move together. To separate them we cross $\Hh\in\{1,2,4,8,16\}$ with $\dhead\in\{8,16,32,64,128\}$ at $\dmodel=128$ and $d_{\text{ff}}=512$ (25 cells, 10 seeds each, 250 runs, all grokked). Total attention width $\Hh\cdot\dhead$ therefore ranges from 8 to 2,048. The anti-diagonal $\Hh\cdot\dhead=128$ is the fixed-width sweep of section ``\nameref{sec:effect}''. Fig~\ref{fig:grid} shows the medians.
+
+\begin{figure}[!h]
+\caption{\textbf{KM median grokking step over head count and head dimension (25\% data, 10 seeds per cell).} Orange outline: $\Hh\cdot\dhead=128$, the fixed-width sweep.}
+\label{fig:grid}
+\end{figure}
+
+The pre-registered comparison was between additive Cox models. The model with both $\log_2\Hh$ and $\log_2\dhead$ beat either factor alone and total width. Adding their interaction, an analysis we ran after seeing the data, improves the fit by a further 86.5 AIC points (Table~\ref{tab:cox}). With covariates centred at the grid centre ($\Hh=4$, $\dhead=32$), the coefficients are $-0.43$ for $\log_2\Hh$, $+0.24$ for $\log_2\dhead$ and $-0.30$ for the interaction (log hazard per doubling; negative means slower; seed-bootstrap intervals in Table~\ref{tab:cox}). \textbf{The cost of extra heads grows with head size.} Fitted separately at each head size, the log hazard ratio per doubling of $\Hh$ is $+0.35$ (0.23 to 0.52) at $\dhead=8$, where more heads are slightly \emph{faster}, and $-0.24$, $-0.42$, $-0.80$ and $-1.08$ at $\dhead=16$, 32, 64 and 128 (all intervals exclude 0). At $\dhead=8$ the single-head model is the slowest in its row (median 5,025 against 4,250 to 4,400). Total attention width alone fits worst but one ($\Delta$AIC 134).
+
+\begin{table}[!ht]
+\centering
+\caption{\textbf{Cox models on all 250 grid runs (centred covariates, log hazard per doubling, seed-bootstrap 95\% CI).} Lower AIC is better.}
+\label{tab:cox}
+\small
+\begin{tabular}{lr}
+\toprule
+Covariates & $\Delta$AIC \\
+\midrule
+$\log_2\Hh \times \log_2\dhead$ (post hoc) & 0.0 \\
+\quad $\log_2\Hh$: $-0.43$ ($-0.50$, $-0.38$) & \\
+\quad $\log_2\dhead$: $+0.24$ ($0.19$, $0.31$) & \\
+\quad interaction: $-0.30$ ($-0.35$, $-0.27$) & \\
+$\log_2\Hh + \log_2\dhead$ (pre-reg.) & 86.5 \\
+$\log_2\Hh$ only & 107.2 \\
+$\log_2(\Hh\cdot\dhead)$ (total width) & 134.0 \\
+$\log_2\dhead$ only & 136.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+So the head-count slowdown is not a simple cost per head: it grows with head size. With 10 seeds per cell and an analysis chosen after the data, we treat the shape of the interaction as descriptive.
+
+\subsection*{Uniform attention removes the head-count dependence}
+\label{sec:uniform}
+
+If head count matters through learned, input-dependent attention, removing it should remove the effect. We replace the attention weights by a fixed uniform average over the two positions. Then $\Hh=1$ and $\Hh=8$ compute the same function from the same initial weights, so any head-count effect must vanish. This is an implementation check as much as a test. With uniform attention (20 seeds, 25\% data) the medians are 2,575 ($\Hh=1$) and 2,550 ($\Hh=8$), and the ratio of means (RMST ratio) is 0.990 (0.964--1.018), inside the equivalence margin.
+
+Uniform attention is also faster than learned attention on the same seed indices: KM median ratio 0.75 against $\Hh=1$ and 0.62 against $\Hh=8$ (ratios of means, as RMST ratios, 0.755 and 0.596; both Holm-adjusted $p=0.0007$). The learned-attention runs come from the head-count sweep, a different session, so this pairing carries the run-to-run noise reported under ``Run-to-run noise'' above (median 250 steps), which is small next to the differences of 800 to 1,600 steps. Uniform attention removes the query--key parameters as well as input dependence, so it does not by itself say which of the two matters. It does not remove the delay: memorisation completes at step 150 in every arm, and the median post-memorisation delay is about 2,400 steps with uniform attention against 3,250 ($\Hh=1$) and 4,050 ($\Hh=8$) with learned attention. Yıldırım~\cite{yildirim2026geometric} report that uniform attention eliminates the delay in a different architecture and recipe (section ``\nameref{sec:related}'').
+
+\subsection*{What moderates the slowdown}
+\label{sec:scale}
+
+\subsubsection*{Recipe variants}
+We changed one setting at a time from the base recipe (10 seeds per cell; Fig A and Table C in \nameref{S1_Appendix}). The slowdown was detected under GELU, a learning rate of $3\times10^{-3}$, pre-LayerNorm and a weight decay of 0.3 (KM median ratios 1.22 to 1.38). It was \emph{not} detected with embedding std 0.02 (KM median ratio 1.07, 0.89--1.18) or with logits scaled by $\dmodel^{-1/2}$ instead of $\dhead^{-1/2}$ (1.07, 0.96--1.20). Neither interval lay inside the equivalence margin, so both were inconclusive. Both exceptions change a scale, and std 0.02 is the GPT-style default. The levels of the follow-up below were chosen because of these two exceptions.
+
+\subsubsection*{The scale experiment}
+In this post-LN model, attention reads the raw embeddings, so the initial attention logits scale roughly with the square of the embedding std (we measured the root-mean-square gap between the two logits at initialisation; at std 0.3 it is 0.092 of its value at std 1.0, and attention is essentially uniform). A scalar multiplier on the attention logits, applied to both head counts, separates the two scales: 10.9 restores the base logit scale at std 0.3, and 0.092 gives std 1.0 the logit scale of std 0.3. We ran eight (embedding std, multiplier) cells $\times$ $\Hh\in\{1,8\}$ $\times$ 20 seeds (320 runs, all grokked; Table A in \nameref{S1_Appendix} lists the cells and which tests use them). Four pre-registered tests on $d=\log(t_8/t_1)$ were Holm-corrected together, and all were significant (adjusted $p<0.001$; Table~\ref{tab:scale}):
+\begin{itemize}
+    \item \textbf{Small embeddings remove the slowdown, and down-scaled logits nearly do.} At multiplier 1, the intervals for the ratio of means (RMST ratio) at embedding std 0.1 and 0.02 lie inside the equivalence margin (0.93--1.03 and 0.97--1.07), as does multiplier 0.092 at std 1.0 (0.99--1.06). This holds for the ratio of means. The geometric-mean ratios are 0.98 to 1.02 in these cells, and a slowdown of up to 7\% is not excluded. In absolute terms the mean paired differences are 32, $-48$ and 72 steps (Table~\ref{tab:additive}). For multiplier 0.092, the later fresh-seed experiment (below) found a small slowdown: 160 steps (45 to 265), with a geometric-mean ratio of 1.06 (1.02--1.09) and a ratio of means of 1.05 (1.01--1.09), still inside the margin. The permutation log-rank test in that cell was not significant ($p=0.28$). We therefore describe the slowdown there as small, not absent. Both head counts also grok faster with small embeddings (median 1,700 vs.\ 3,300 steps at std 0.02 and 1.0 for $\Hh=1$), so ``absent'' here means ``both finish early, together''. The slope test for the embedding std is positive (A), but the shape is a plateau below std 0.1, so we report it only as a test of direction.
+    \item \textbf{Up-scaled logits enlarge it.} Across multipliers 0.092, 0.354, 1 and 2.83 the KM median ratio is 1.00, 1.14, 1.23 and 1.44 (test B, on the log of the paired ratio: slope $+0.22$ per decade of the multiplier, 0.19--0.26). The multiplier slows $\Hh=8$ much more than $\Hh=1$ (Fig~\ref{fig:scale}b; exploratory).
+    \item \textbf{The initial logit scale is not the whole story.} In the $2\times2$ that crosses embedding std $\{1, 0.3\}$ with initial logit scale $\{$base, $0.092\times\}$, the logit-scale effect is positive (C1, $\times1.33$), but the embedding effect is \emph{negative} (C2, $\times0.84$), against our prediction of no effect: at a matched initial logit scale, smaller embeddings give a larger slowdown (KM median ratio 1.56 vs.\ 1.23 at the base logit scale). The ratio is therefore not a function of the initial logit gap (Fig~\ref{fig:scale}a).
+\end{itemize}
+
+\begin{table}[!ht]
+\centering
+\small
+\caption{\textbf{Pre-registered confirmatory tests on the per-seed $d=\log(t_8/t_1)$ (sign-flip permutation over 20 seeds, 10,000 flips; bootstrap 95\% CIs).} Holm correction within each experiment (4 and 5 tests). $e^{\text{est}}$ is the multiplicative change in the geometric-mean H8/H1 ratio; for test A, whose shape is not log-linear, we report only the direction. Test QM and cells M$\pm$ are named R1-QT and T$\pm$ in the pre-registration and data.}
+\label{tab:scale}
+\setlength{\tabcolsep}{4pt}\footnotesize
+\begin{tabular}{llrrrr}
+\toprule
+Test & Contrast & Prediction & Estimate (95\% CI) & $e^{\text{est}}$ & Holm $p$ \\
+\midrule
+A & slope on $\log_{10}$ embedding std & $>0$ & $+0.108$ (0.066, 0.155) & -- & $<0.001$ \\
+B & slope on $\log_{10}$ logit multiplier & $>0$ & $+0.223$ (0.186, 0.259) & 1.25/decade & $<0.001$ \\
+C1 & logit scale, base vs.\ $0.092\times$ & $>0$ & $+0.283$ (0.215, 0.350) & 1.33 & $<0.001$ \\
+C2 & embedding std, 1.0 vs.\ 0.3 & $\approx 0$ & $-0.179$ ($-0.212$, $-0.145$) & 0.84 & $<0.001$ \\
+\midrule
+QM & logit multiplier, M+ vs.\ M$-$ (initial step matched) & none & $-0.187$ ($-0.266$, $-0.107$) & 0.83 & $<0.001$ \\
+QL & q/k learning rate, L+ vs.\ L$-$ (multiplier 1) & none & $+0.488$ (0.395, 0.576) & 1.63 & $<0.001$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!h]
+\caption{\textbf{Pre-registered scale experiment (320 runs, 20 seeds per arm).} (a) H8/H1 RMST ratio (paired-bootstrap 95\% CI) against the initial attention-logit scale, measured at initialisation. Grey band: equivalence margin. Labels give the embedding std (blue) or logit multiplier (orange). (b) KM median grokking step (IQR) for each head count across logit multipliers at embedding std 1 (exploratory).}
+\label{fig:scale}
+\end{figure}
+
+\subsubsection*{The small-embedding exception}
+The headline slowdown depends on our initialisation, and anyone choosing defaults for a replication should know this. With small embeddings the two head counts finish together. In the scale experiment the mean paired difference $t_8-t_1$ is 32 steps at embedding std 0.02 (95\% CI $-45$ to 105) and $-48$ steps at std 0.1 ($-158$ to 75), against 730 steps at std 1.0 (Table~\ref{tab:additive}). The std-0.02 recipe variant, a re-run of seeds 0--9 and so not an independent replication, gives $-15$ steps ($-105$ to 80). So with small embeddings the head counts finish within roughly 50 steps of each other on average. The intervals rule out a mean cost of more than about 105 steps for eight heads at std 0.02. These are averages. Single seeds differ by up to 400 steps (std 0.02) and 750 steps (std 0.1) in either direction, and $t_8>t_1$ in only 10 and 7 of 20 seeds (with 4 and 1 ties). That spread is about the size of the run-to-run noise (median 250 steps; see ``Run-to-run noise''). Both head counts also grok sooner: the KM medians are 1,700 and 1,650 steps at std 0.02, against 3,300 and 4,050 at std 1.0. At std 0.3 an attenuated slowdown remains (272 steps, 120 to 418). Our base std of 1.0 is PyTorch's default for \texttt{nn.Embedding}. To our reading, the public code of Power et al.~\cite{power2022grokking} and a replication derived from it~\cite{davies2023unifying} use the same default with post-LayerNorm, as we do; some other reimplementations use the same default with pre-LayerNorm. The code of Nanda et al.~\cite{nanda2023progress}, reused by later mechanistic studies, initialises embeddings with std $\dmodel^{-1/2}$ (about 0.09 at $\dmodel=128$), which is in the range where the slowdown vanished in our model. That code has no LayerNorm and initialises the query--key weights differently, so its initial logit scale is not directly comparable with ours, and we have not tested whether the slowdown appears there. The GPT-style default of 0.02 is below that range. We therefore recommend reporting the embedding initialisation alongside head count whenever grokking times are compared, and checking the embedding scale before treating a failure to reproduce the slowdown as evidence against it.
+
+\subsubsection*{Multiplier or learning rate?}
+The logit multiplier $m$ does two things. It scales the logits, and, because Adam's parameter steps have a fixed size, it also scales how far each step moves the logits: it acts as a learning rate on the query--key product. The revision experiment separated the two at embedding std 1.0 (20 seeds, five cells $\times$ $\Hh\in\{1,8\}$). A second multiplier $\ell$ (the q/k learning-rate multiplier) set the learning rate of $W_q$ and $W_k$ (and their biases) to $\ell\cdot10^{-3}$ and their weight decay to $1/\ell$, so AdamW's decay per step is unchanged. Cells M$\pm$ change the logit multiplier ($m=2.83^{\pm1}$) with $\ell=1/m$, which keeps the initial logit-space step size at its base value. Cells L$\pm$ keep $m=1$ and set $\ell=2.83^{\pm1}$. Both pre-registered contrasts were significant (Table~\ref{tab:scale}; Fig~\ref{fig:qk}a; no direction was predicted). \textbf{Raising the query--key learning rate eightfold at multiplier 1 enlarged the slowdown by a factor of 1.63} (geometric-mean ratios L$-$ 1.13, L+ 1.83; in all 20 seeds). Raising the multiplier eightfold while lowering the learning rate eightfold \emph{reduced} it by a factor of 0.83 (M+ 1.18, M$-$ 1.42; 16 of 20 seeds). This is a joint change: it raises the initial logit scale eightfold at a fixed initial logit-space step. The scale experiment's family B (at $\ell=1$) is consistent with these two numbers. There, raising $m$ from 0.354 to 2.83 changes the logit scale and the logit-space step together, and the geometric-mean ratio rose from 1.18 to 1.46, a factor of 1.24. If the two components combine log-additively, the step alone (L, $\times1.63$) and the logit scale at a fixed step (M, $\times0.83$) predict $1.63\times0.83\approx1.35$ for family B, against 1.24 observed. This is a one-degree-of-freedom consistency check across two sessions, not an independent test. The cells near the base (L$-$, M+, base) are not resolved from each other.
+
+\begin{figure}[!h]
+\caption{\textbf{Multiplier vs.\ learning rate.} (a) Pre-registered decomposition: H8/H1 RMST ratio (95\% CI) for five cells (20 seeds each). M$\pm$ change the logit multiplier at a matched initial logit-space step; L$\pm$ change the query--key learning rate at multiplier 1. (b) Median norm of $W_q, W_k, W_v$ for $\Hh=8$ (exploratory; $W_v$ is not affected by the multipliers; shown up to step 2,600, before any run stops). (c) Post hoc: the geometric-mean H8/H1 ratio of the nine cells at embedding std 1 against $m\,\ell^2$, the combination suggested by an AdamW weight-norm argument. The ordering replicated on fresh seeds, but measured attention sharpness does not follow $m\,\ell^2$ (section ``\nameref{sec:scale}'').}
+\label{fig:qk}
+\end{figure}
+
+The decomposition is exact only at initialisation. Under AdamW, with weight decay applied as $w\leftarrow w(1-\eta\lambda)$ and steps of size about $\eta$, the equilibrium weight norm grows with $\eta/\lambda$; here $\eta\lambda$ is fixed and $\eta/\lambda\propto\ell^2$, so the norms of $W_q$ and $W_k$ scale roughly with $\ell$, on a timescale of $1/(\eta\lambda)=1{,}000$ steps. In the logged weight norms (Fig~\ref{fig:qk}b; exploratory), the combined norm of $W_q$, $W_k$ and $W_v$ in the eight-head model grew 3.9-fold by step 2,000 in cell M$-$ and 2.8-fold in L+, against 1.6-fold at the base, and did not grow in M+ and L$-$. $W_v$ is not touched by either multiplier, so the differences presumably come from $W_q$ and $W_k$, which we did not log separately. Cell M$-$ starts with soft logits and ends up with the largest attention weights. This suggested that after about 1,000 steps a larger $\ell$ acts mainly as a larger logit scale, not as faster learning. A post hoc consequence (Fig~\ref{fig:qk}c): if the trained attention-logit scale goes as $m\,\ell^2$, the nine cells at embedding std 1.0 (four multipliers from the scale experiment, five decomposition cells) should line up on it, and they do (between $m\ell^2$ and the geometric-mean ratio, Spearman $\rho=0.99$ and Kendall $\tau_b=0.96$, with the designed ties kept; M+ falls on the scale-experiment cell with $m=0.354$ and M$-$ on that with $m=2.83$, within 0.05). The exponent 2 comes from the AdamW argument, which we made after seeing the data, and it is not pinned down: $m\ell^k$ with $k$ from 1.5 to 3 gives $\rho$ between 0.96 and 0.99 ($\tau_b$ 0.87 to 0.96), against 0.32 for $m$ alone and 0.71 for $\ell$ alone. The data support a monotone dependence on a combination in which $\ell$ weighs more than $m$. We tested both the ordering and the logit-scale account on fresh seeds.
+
+\subsubsection*{A fresh-seed test of the logit-scale account (pre-registered)}
+A third pre-registered experiment ran the eight distinct cells of Fig~\ref{fig:qk}c $\times$ $\Hh\in\{1,8\}$ on seeds 40--59, never used before (320 runs, all grokked). Every 50 steps it logged each head's scaled logit gap $\Delta$ (the difference between the two attention logits as they enter the softmax, including $m$ and $\dhead^{-1/2}$) on all inputs, and the norms of $W_q$ and $W_k$ separately. The primary sharpness statistic $S$ is the mean $|\Delta|$ over training inputs, heads and query positions in steps 500 to 2,000. Every run had memorised by step 250 and none had grokked by step 2,000. Four tests were Holm-corrected together.
+\begin{itemize}
+    \item \textbf{The $m\ell^2$ ordering replicated.} The geometric-mean ratio rose by a factor of 1.30 per tenfold increase in $m\ell^2$ (95\% CI 1.24--1.37; adjusted $p<0.001$), from 1.06 at $m=0.092$ to 1.86 in L+. The design contains two matched pairs, which have equal $m\ell^2$ but values of $m$ that differ eightfold. Their slowdowns nearly coincided: the ratios of their geometric-mean ratios were 1.06 (0.97--1.15) and 0.93 (0.86--1.00), whereas the corresponding unmatched pairs differed by factors of 1.23 and 1.26.
+    \item \textbf{Attention sharpness did not follow $m\ell^2$.} Eight-head sharpness did rise with $m\ell^2$, but only because of $\ell$. In a fit on both multipliers, $S_8\propto m^{-0.08}\,\ell^{0.27}$ (95\% CI for the exponent of $m$: $-0.09$ to $-0.07$). With the weights held fixed, the exponent of $m$ would be 1, and the account predicted that it would be positive but smaller than that of $\ell$. The query--key weights shrank as $m$ grew, roughly cancelling its direct effect on the logits ($\lVert W_q\rVert\lVert W_k\rVert\propto m^{-0.46}\ell^{1.26}$ at step 2,000, against a predicted $m^{0}\ell^{2}$). Within the matched pairs, $S_8$ differed by factors of 0.64 and 1.58 while the slowdowns matched. The pre-registered test that $\ell$ weighs more than $m$ ($b_\ell-b_m>0$) passed, but as written it could pass with $b_m$ of the wrong sign, and that is what happened. By the reading rule we fixed in advance (a ratio $b_\ell/b_m$ of 1 or less contradicts the account; here it is $-3.4$), the account is contradicted for $m$.
+    \item \textbf{Weak within-cell association.} Across seeds within a cell, a larger eight-versus-one sharpness gap went with a larger slowdown (pooled Spearman 0.21, permutation $p=0.012$, Holm-adjusted 0.012), but the seed-bootstrap interval reaches zero ($-0.001$ to 0.40). We read this as weak evidence.
+\end{itemize}
+So $m\ell^2$ describes the slowdown on fresh seeds, but the attention sharpness the model reaches after memorisation is not the route by which it acts, at least when sharpness is measured as the mean logit gap in steps 500 to 2,000.
+
+\subsubsection*{Input dependence of attention (exploratory)}
+Across the 13 cells of the scale and decomposition experiments, the slowdown was larger where the eight-head model's attention gates varied more across inputs over steps 0--1,000 (Spearman $\rho=0.89$ over cell medians; 0.74 and 0.81 for two other windows). Across seeds within a cell there is no such association (pooled rank correlation $-0.09$), and the measure depends on the scales that define the cells, so it restates the design rather than identifying a mediator.
+
+\section*{Related work}
+\label{sec:related}
+\subsection*{Grokking and its explanations}
+Grokking, a long delay between fitting the training set and generalising, was reported on small algorithmic datasets by Power et al.~\cite{power2022grokking}.
+Proposed explanations include the slow emergence of structured representations~\cite{liu2022effective}, a mismatch between training and test losses as a function of weight norm~\cite{liu2022omnigrok}, a competition between a slower but more efficient generalising circuit and a faster memorising one~\cite{varma2023circuit}, a transition from lazy to feature-learning dynamics~\cite{kumar2024grokking}, early- and late-phase implicit biases with large initialisation and small weight decay~\cite{lyu2024dichotomy}, late-stage optimiser instabilities~\cite{thilak2024slingshot}, pattern-learning speeds that also cover double descent~\cite{davies2023unifying}, and floating-point softmax saturation~\cite{prieto2025grokking}.
+Related phenomena appear in other settings, including non-neural models~\cite{mallinar2025emergence} and ordinary deep networks~\cite{humayun2024deep}.
+These accounts are mostly stated for the optimisation or the loss landscape, and they do not predict how a discrete architectural choice such as head count should enter. We measure that dependence directly.
+
+\subsection*{Mechanisms for modular addition}
+Trained networks implement modular addition with Fourier features~\cite{nanda2023progress,gromov2023grokking}, and in transformers the circuit forms gradually before the test loss drops~\cite{nanda2023progress}.
+Zhong et al.~\cite{zhong2023clock} describe two algorithms, ``clock'' and ``pizza'', and associate them with learnable and uniform attention respectively; later work argues that both reflect one abstract algorithm with equivalent representations~\cite{mccracken2025universal,moisescupareja2025geometry}.
+These papers characterise the solution reached. We study how quickly it is reached, and we do not analyse the circuits themselves.
+
+\subsection*{Architectural interventions on grokking}
+Several recent studies we position against are preprints that have not yet been peer reviewed; we mark them as such.
+Yıldırım~\cite{yildirim2026geometric} (preprint) report that a spherical residual stream with a fixed-temperature unembedding and, separately, replacing learned attention with a uniform distribution each remove the delay, in a four-head, three-token model.
+Hampton et al.~\cite{hampton2026dissecting} (preprint) factorially separate components of a related spherical configuration and find that, without weight decay, fast generalisation needs both the residual projection and a normalised readout.
+Song and Ye~\cite{song2026how} model the effect of model size as a competition between memorisation and generalisation timescales; they list head count among the architectural choices they did not vary.
+In our setting, forcing uniform attention shortens grokking time by 25 to 38\% (KM medians) but does not remove the delay. Our recipe differs from that of Yıldırım~\cite{yildirim2026geometric}: two input tokens with mean pooling instead of three tokens read out at the final position, post-LayerNorm, biases in all projections, and $\beta_2=0.999$ in the uniform-attention arm (they use 0.98 for that arm). We vary head count and head dimension, which these studies hold fixed.
+
+\subsection*{Scale, initialisation and learning rates}
+Initialisation and weight scale are established controls of grokking~\cite{liu2022omnigrok,kumar2024grokking,lyu2024dichotomy}, and the output-logit scale has been tied to the delay under cross-entropy~\cite{prieto2025grokking,khanh2026weightnorm}.
+Outside grokking, growth of attention logits and collapse of attention entropy are known sources of transformer instability, and they are commonly countered by normalising queries and keys or by lowering their effective learning rate~\cite{dehghani2023scaling,zhai2023stabilizing,wortsman2024smallscale}.
+The embedding layer has also been implicated: AlquBoj et al.~\cite{alquboj2025embedding} (preprint) speed up grokking with an embedding-specific learning rate, and in a post hoc test Hampton et al.~\cite{hampton2026dissecting} (preprint) find that shrinking the initial embeddings sixteenfold takes their weight-decay baseline from 0 to 10 of 10 runs generalising. Our finding that both head counts grok sooner with small embeddings agrees with this. We did not find prior work that links the attention-logit scale or the query--key learning rate to grokking time, or that links any of these settings to head count. Here they moderate a head-count effect: it is absent with small embeddings, shrinks to a few per cent with strongly down-scaled attention logits, and grows with the query--key learning rate.
+
+\subsection*{Multi-head attention and head count}
+Many heads in trained models can be pruned with little loss~\cite{michel2019sixteen,voita2019analyzing}.
+At a fixed embedding size, more heads mean smaller heads, which can create a low-rank bottleneck~\cite{bhojanapalli2020lowrank}, and Amsel et al.~\cite{amsel2025quality} prove a separation in which a single full-rank head succeeds where many low-rank heads need exponentially many. Yu et al.~\cite{yu2025headcount} give approximation bounds in which too few heads is costly.
+Verma~\cite{verma2026weightdecay} (preprint) vary head count at fixed width as a way to scan head dimension, but they measure the amplitude of head differentiation and not grokking time.
+These results concern representational capacity or pruning after training. Ours concerns optimisation speed: at fixed width, one head groks faster than eight, and the cost of extra heads depends on head size rather than on total attention width.
+
+\section*{Discussion}
+\label{sec:discussion}
+
+In a one-layer transformer on modular addition, grokking is slower with more attention heads at fixed width. The slowdown replicates on fresh seeds and at twice the width, and is larger in a three-token causal model (geometric-mean ratio 2.18 against 1.30). Its size depends on head size, on the embedding scale, on the attention-logit multiplier and, more strongly, on the query--key learning rate; it vanishes with uniform attention and, in our model, at the GPT-style embedding scale. All runs memorise within 250 steps, so these are differences in the length of the post-memorisation delay.
+
+We have not identified a mechanism, and our own test ruled out the simplest one we proposed. That account held that the slowdown is set by the attention-logit scale the model reaches after memorisation, which under AdamW would grow as $m\ell^2$. On fresh seeds the slowdown did follow $m\ell^2$, but measured sharpness did not. Sharpness rose with the query--key learning rate and fell slightly with the logit multiplier, because the query--key weights shrank by more than the multiplier enlarged the logits. Cells with equal $m\ell^2$ had equal slowdowns but sharpness differing by up to 1.6-fold. What survives is a descriptive regularity, not an explanation. Across the eight cells that vary the two settings at embedding std 1.0, the slowdown increases with $m\ell^2$, by a factor of 1.30 per tenfold increase. The exponent 2 was chosen after seeing the data and was fixed, not estimated, in the replication. Why this combination predicts the slowdown, when the sharpness it was meant to stand for does not, is open.
+
+Two exploratory observations from the same runs narrow the candidates; both were found after the confirmatory analysis, among several features we tried, so we report them only as leads. First, the sharpness window missed most of the dynamics. Eight-head sharpness peaked during memorisation (median step 100) and then fell three- to twelvefold before grokking, whereas one-head sharpness fell only 1.4- to 3-fold. Across the eight cells, the height of the eight-head peak ordered the slowdowns almost as well as $m\ell^2$ (Spearman 0.88 against 0.98), but the peak is resolved by only two or three evaluations, and no feature we tried tracked the slowdown across seeds within a cell ($|\rho|\le0.24$). Second, the multiplier and the learning rate both scale how fast each step moves the logits, independently of how large the logits end up. The speed of attention learning, rather than its final sharpness, may be what $m\ell^2$ stands for: an eight-head model may overcommit early and spend the plateau unwinding. We have not measured logit speed directly. Discriminating tests would log sharpness densely through memorisation, measure the per-step change in each head's logit gap, scale the initial query--key weights at a fixed learning rate (which changes logit size and speed together, whereas raising $m$ raised speed while the weights shrank), fix the logit scale after memorisation with query--key normalisation, and repeat the contrast under optimisers other than AdamW, where the account predicts a different weighting of $m$ and $\ell$. Two further questions remain open. Why head size matters is unexplained: with logits scaled by $\dhead^{-1/2}$, small and large heads start with the same logit scale. Neither account explains why smaller embeddings enlarge the effect at a matched initial logit scale.
+
+The replication also carries a methodological lesson. Our pre-registered test that $\ell$ weighs more than $m$ took the form $b_\ell-b_m>0$. It passed while $b_m$ had the opposite sign to the prediction, which a test of each coefficient's sign would have caught. Only the reading rule written alongside it, which treated a ratio $b_\ell/b_m\le1$ as contradicting the account, prevented a misleading confirmation. We report the test as specified and its failure to capture the prediction.
+
+For practitioners using this testbed, head count, embedding scale and the effective learning rate of the attention weights are not neutral defaults when grokking times are compared across papers. The embedding scale matters most for replication. Our slowdown is a property of the PyTorch-default initialisation (std 1.0) in a post-LayerNorm model. At std 0.1 or below, one and eight heads finished within roughly 50 steps of each other on average, and both grokked sooner (about twice as fast at std 0.02). Implementations in the lineage of Nanda et al.~\cite{nanda2023progress} use embeddings in that small range (section ``\nameref{sec:scale}''). Query--key normalisation or a lower query--key learning rate, used for stability in large transformers~\cite{dehghani2023scaling,wortsman2024smallscale}, may also shorten the grokking delay of multi-head models; we have not tested this.
+
+\subsection*{Limitations}
+\begin{itemize}
+    \item The slowdown was found with embedding std 1.0 and post-LayerNorm. It was absent at std 0.1 and 0.02. We did not test the architecture of Nanda et al.~\cite{nanda2023progress} (no LayerNorm, embedding std about 0.09), so we cannot say whether the slowdown appears in that widely used setup.
+    \item One task (modular addition), two moduli, one layer, small models ($\dmodel\le256$) and one optimiser (AdamW). We did not test deeper models, other operations or non-commutative tasks.
+    \item Most results use two input tokens with bidirectional attention and mean pooling, where each head's routing is one gate per query. The three-token causal model shows a larger effect but was tested at a single setting.
+    \item The head-count / head-dimension interaction and all training-dynamics analyses are post hoc or exploratory. The grid and recipe experiments use 10 seeds per cell. Only the fresh-seed arm uses new seeds; the other revision arms reuse seeds 0--19 (paired within each arm).
+    \item The decomposition separates the multiplier from the learning rate only at initialisation; under AdamW both also change how large the query--key weights grow. The $m\ell^2$ ordering was found post hoc. It replicated on fresh seeds, but its exponent was fixed, not estimated, and we have no mechanism for it.
+    \item The sharpness test is correlational and uses one summary (the mean logit gap) in one window (steps 500 to 2,000). Sharpness during memorisation, where the exploratory trajectories suggest the head counts differ most, was logged too sparsely (every 50 steps) for a confirmatory test.
+    \item The equivalence statements hold on the RMST scale and do not exclude slowdowns of up to about 7\% (9\% for down-scaled logits on fresh seeds).
+    \item The base recipe was selected in a pilot on disjoint seeds, and the three later experiments were designed after earlier results were known (but frozen before their own runs). Pre-registration was in version control, not in an external registry.
+\end{itemize}
+
+\section*{Supporting information}
+
+\paragraph*{S1 Appendix.}
+\label{S1_Appendix}
+{\bf Protocol details, deviations and additional results.} Pilot and recipe selection, freezing of the analysis plans, deviations from the plans, per-cell results of the scale experiment (Table A) and of the decomposition cells (Table B), recipe variants (Table C, Fig A).
+
+\section*{Acknowledgments}
+\textbf{[Optional: people to thank, e.g. the supervisor.]}
+
+\nolinenumbers
+
+\bibliography{refs}
+
+\end{document}

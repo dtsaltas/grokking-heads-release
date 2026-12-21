@@ -1,0 +1,12 @@
+E1 frac 0.15                 mean t8-t1 =   2452  [  1707,   3278]  median   2075  sd  1830
+E1 frac 0.25                 mean t8-t1 =    842  [   648,   1033]  median    700  sd   447
+E1 frac 0.5                  mean t8-t1 =    215  [   102,    328]  median    225  sd   265
+E1b p=113                    mean t8-t1 =    705  [   492,    930]  median    725  sd   507
+E9 emb 0.02 mult 1           mean t8-t1 =     32  [   -43,    105]  median     25  sd   174
+E9 emb 0.1 mult 1            mean t8-t1 =    -48  [  -158,     75]  median    -75  sd   272
+E9 emb 0.3 mult 1            mean t8-t1 =    272  [   122,    418]  median    300  sd   355
+E9 emb 0.3 mult 10.9         mean t8-t1 =   1842  [  1562,   2113]  median   1775  sd   652
+E9 emb 1 mult 0.092          mean t8-t1 =     72  [   -30,    175]  median     50  sd   235
+E9 emb 1 mult 0.354          mean t8-t1 =    565  [   420,    702]  median    600  sd   327
+E9 emb 1 mult 1              mean t8-t1 =    730  [   528,    935]  median    725  sd   481
+E9 emb 1 mult 2.83           mean t8-t1 =   1678  [  1452,   1890]  median   1750  sd   510

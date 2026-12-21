@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this code or data, please cite it as below."
+title: "More attention heads slow grokking when attention logits start large: code and data"
+authors:
+  - family-names: Tsaltas
+    given-names: Dean
+    affiliation: "Global Center for Advanced Studies, Dublin, Ireland"
+version: 1.0.0
+date-released: 2026-12-21
+license: MIT
+repository-code: "https://github.com/dtsaltas/grokking-heads-release"
+keywords:
+  - grokking
+  - transformers
+  - multi-head attention
+  - training dynamics
+  - pre-registration

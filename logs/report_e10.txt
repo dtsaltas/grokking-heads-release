@@ -1,0 +1,61 @@
+## E10 sharpness. Runs: 320, censored: 0 (enter at the budget). Window: steps 500-2000 on training inputs.
+
+- runs whose window was truncated by grokking at or before step 2000: 0
+- latest memorisation step (99% train acc): 250 (window starts at 500)
+
+### Confirmatory tests (PREREG_E10.md 5.1; two-sided, 10000 sign flips / permutations; Holm over 4)
+
+| test | prediction | n_seeds | estimate | lo | hi | p | equiv | exp_est | p_holm |
+|---|---|---|---|---|---|---|---|---|---|
+| P1: slope of d on log10(m l^2) | > 0 | 20 | 0.264 | 0.217 | 0.313 | 0.0001 |  | 1.3 | 0.0004 |
+| P2: slope of log S8 on log10(m l^2) | > 0 | 20 | 0.175 | 0.153 | 0.196 | 0.0001 |  |  | 0.0004 |
+| P3: b_l - b_m (log S8 on log10 m, log10 l) | > 0 | 20 | 0.812 | 0.761 | 0.86 | 0.0001 |  |  | 0.0004 |
+| P4: within-cell Spearman, D_S vs d (pooled over cells) | > 0 | 20 | 0.21 | -0.00146 | 0.396 | 0.0124 |  |  | 0.0124 |
+
+'equiv' for P1: exp(CI) per decade inside (0.91, 1.1); for P4: CI inside (-0.2, 0.2).
+
+### Secondary (PREREG_E10.md 5.2; not Holm-corrected with the primaries)
+
+| test | prediction | n_seeds | estimate | lo | hi | p | equiv |
+|---|---|---|---|---|---|---|---|
+| slope of log S1 on log10(m l^2) | (secondary) | 20 | -0.132 | -0.197 | -0.059 | 0.0034 |  |
+| slope of D_S on log10(m l^2) | (secondary) | 20 | 0.307 | 0.241 | 0.366 | 0.0001 |  |
+| b_l / b_m (ratio of mean coefficients) | about 2 | 20 | -3.38 | -4.13 | -2.78 |  | excludes 2 |
+| b_m alone (fixed weights would give ln 10 = 2.30) | (secondary) | 20 | -0.185 | -0.216 | -0.156 | 0.0001 |  |
+| b_l alone | (secondary) | 20 | 0.627 | 0.579 | 0.674 | 0.0001 |  |
+| matched: logS8(M+) - logS8(B0.354) | about 0 | 20 | -0.44 | -0.493 | -0.387 | 0.0001 |  |
+| matched: d(M+) - d(B0.354) | about 0 | 20 | 0.0575 | -0.0335 | 0.144 | 0.229 |  |
+| matched: logS8(M-) - logS8(B2.83) | about 0 | 20 | 0.457 | 0.396 | 0.517 | 0.0001 |  |
+| matched: d(M-) - d(B2.83) | about 0 | 20 | -0.0778 | -0.151 | -0.0023 | 0.0647 |  |
+| unmatched: logS8(M+) - logS8(B2.83) | (secondary) | 20 | -0.263 | -0.291 | -0.236 | 0.0001 |  |
+| unmatched: d(M+) - d(B2.83) | (secondary) | 20 | -0.23 | -0.307 | -0.154 | 0.0001 |  |
+| unmatched: logS8(M-) - logS8(B0.354) | (secondary) | 20 | 0.28 | 0.25 | 0.311 | 0.0001 |  |
+| unmatched: d(M-) - d(B0.354) | (secondary) | 20 | 0.21 | 0.144 | 0.279 | 0.0001 |  |
+| log10(|Wq||Wk|), H=8, step 2000: coefficient on log10 l | about 2 | 20 | 1.26 | 1.22 | 1.29 | 0.0001 |  |
+| log10(|Wq||Wk|), H=8, step 2000: coefficient on log10 m | about 0 | 20 | -0.462 | -0.487 | -0.434 | 0.0001 |  |
+
+### P4 variants (secondary; within-cell Spearman, CI from 2,000 seed resamples)
+
+| variant | rho | lo | hi | p | n |
+|---|---|---|---|---|---|
+| log S8 vs log t8 | 0.0851 | -0.183 | 0.322 | 0.288 | 160 |
+| log S1 vs log t1 | 0.146 | -0.148 | 0.416 | 0.069 | 160 |
+| D_S on held-out inputs vs d | 0.206 | 0.000312 | 0.393 | 0.014 | 160 |
+| D_S, window w200_1000 vs d | 0.285 | 0.0402 | 0.502 | 0.0005 | 160 |
+| D_S, window w1000_2000 vs d | 0.161 | -0.0246 | 0.335 | 0.0594 | 160 |
+| D gate_dev (log) vs d | 0.194 | -0.00969 | 0.377 | 0.0224 | 160 |
+| D (1 - entropy) vs d | 0.193 | -0.0312 | 0.39 | 0.0203 | 160 |
+
+### Per cell (secondary; Holm over 8)
+
+| cell | m | l | m_l2 | median_H1 | median_H8 | km_median_ratio | rmst_ratio | rmst_lo | rmst_hi | geo_mean_ratio | geo_lo | geo_hi | t8_minus_t1 | diff_lo | diff_hi | S8_median | S1_median | perm_p | p_holm |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| B0.092 | 0.092 | 1 | 0.092 | 2950 | 3200 | 1.08 | 1.05 | 1.01 | 1.09 | 1.06 | 1.02 | 1.09 | 160 | 45 | 265 | 1.12 | 1.92 | 0.284 | 0.284 |
+| L- | 1 | 0.354 | 0.125 | 3100 | 3400 | 1.1 | 1.09 | 1.03 | 1.17 | 1.1 | 1.03 | 1.18 | 290 | 97.5 | 498 | 0.715 | 1.05 | 0.0813 | 0.163 |
+| B0.354 | 0.354 | 1 | 0.354 | 3100 | 3700 | 1.19 | 1.15 | 1.09 | 1.23 | 1.16 | 1.09 | 1.23 | 485 | 288 | 690 | 1.11 | 1.35 | 0.001 | 0.003 |
+| M+ | 2.83 | 0.354 | 0.354 | 3300 | 4050 | 1.23 | 1.22 | 1.14 | 1.3 | 1.22 | 1.15 | 1.31 | 722 | 492 | 962 | 0.689 | 0.751 | 0.000333 | 0.00267 |
+| base | 1 | 1 | 1 | 3250 | 4000 | 1.23 | 1.24 | 1.17 | 1.32 | 1.25 | 1.18 | 1.32 | 782 | 588 | 972 | 0.772 | 0.93 | 0.000333 | 0.00267 |
+| B2.83 | 2.83 | 1 | 2.83 | 3600 | 5600 | 1.56 | 1.54 | 1.44 | 1.65 | 1.54 | 1.45 | 1.65 | 1960 | 1668 | 2278 | 0.916 | 0.877 | 0.000333 | 0.00267 |
+| M- | 0.354 | 2.83 | 2.83 | 3400 | 4900 | 1.44 | 1.43 | 1.35 | 1.51 | 1.43 | 1.34 | 1.51 | 1465 | 1212 | 1710 | 1.46 | 1.2 | 0.000333 | 0.00267 |
+| L+ | 1 | 2.83 | 8 | 3550 | 6400 | 1.8 | 1.88 | 1.72 | 2.08 | 1.86 | 1.71 | 2.04 | 3168 | 2622 | 3793 | 1.23 | 1.01 | 0.000333 | 0.00267 |
+[figure] results/E10_sharpness.png

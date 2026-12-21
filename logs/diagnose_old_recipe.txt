@@ -1,0 +1,52 @@
+=== 2026-10-10 11:43:16.51 === 
+E0: 10 selected, 0 done/skipped, 10 to run, workers=4
+[E0 1/10] H1|old_recipe seed=1003 grok=2650 cens=False wall=19.88s | elapsed 0.5m eta 4.3m
+[E0 2/10] H1|old_recipe seed=1000 grok=3150 cens=False wall=22.93s | elapsed 0.5m eta 2.1m
+[E0 3/10] H1|old_recipe seed=1001 grok=3450 cens=False wall=24.92s | elapsed 0.6m eta 1.3m
+[E0 4/10] H1|old_recipe seed=1002 grok=3550 cens=False wall=26.06s | elapsed 0.6m eta 0.9m
+[E0 5/10] H1|old_recipe seed=1004 grok=3250 cens=False wall=26.38s | elapsed 0.9m eta 0.9m
+[E0 6/10] H8|old_recipe seed=1000 grok=4100 cens=False wall=54.86s | elapsed 1.4m eta 1.0m
+[E0 7/10] H8|old_recipe seed=1002 grok=4350 cens=False wall=58.77s | elapsed 1.6m eta 0.7m
+[E0 8/10] H8|old_recipe seed=1001 grok=4800 cens=False wall=63.58s | elapsed 1.6m eta 0.4m
+[E0 9/10] H8|old_recipe seed=1003 grok=3550 cens=False wall=45.27s | elapsed 1.7m eta 0.2m
+[E0 10/10] H8|old_recipe seed=1004 grok=4600 cens=False wall=22.99s | elapsed 1.8m eta 0.0m
+Traceback (most recent call last):
+  File "c:\PhD\code\grokking-h1\.venv\Lib\site-packages\pandas\core\indexes\base.py", line 3641, in get_loc
+    return self._engine.get_loc(casted_key)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "pandas/_libs/index.pyx", line 168, in pandas._libs.index.IndexEngine.get_loc
+  File "pandas/_libs/index.pyx", line 197, in pandas._libs.index.IndexEngine.get_loc
+  File "pandas/_libs/hashtable_class_helper.pxi", line 7668, in pandas._libs.hashtable.PyObjectHashTable.get_item
+  File "pandas/_libs/hashtable_class_helper.pxi", line 7676, in pandas._libs.hashtable.PyObjectHashTable.get_item
+KeyError: 'H1|base'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "c:\PhD\code\grokking-h1\analysis\report.py", line 545, in <module>
+    main()
+    ~~~~^^
+  File "c:\PhD\code\grokking-h1\analysis\report.py", line 541, in main
+    COMMANDS[a.cmd](a)
+    ~~~~~~~~~~~~~~~^^^
+  File "c:\PhD\code\grokking-h1\analysis\report.py", line 72, in cmd_e0
+    ok_grok = all(base.loc[f"H{h}|base", "n_grok"] == base.loc[f"H{h}|base", "n"] for h in (1, 8))
+  File "c:\PhD\code\grokking-h1\analysis\report.py", line 72, in <genexpr>
+    ok_grok = all(base.loc[f"H{h}|base", "n_grok"] == base.loc[f"H{h}|base", "n"] for h in (1, 8))
+                  ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\PhD\code\grokking-h1\.venv\Lib\site-packages\pandas\core\indexing.py", line 1199, in __getitem__
+    return self.obj._get_value(*key, takeable=self._takeable)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\PhD\code\grokking-h1\.venv\Lib\site-packages\pandas\core\frame.py", line 4495, in _get_value
+    row = self.index.get_loc(index)
+  File "c:\PhD\code\grokking-h1\.venv\Lib\site-packages\pandas\core\indexes\base.py", line 3648, in get_loc
+    raise KeyError(key) from err
+KeyError: 'H1|base'
+## E0 pilot
+
+| arm | n | n_grok | median | q25 | q75 |
+|---|---|---|---|---|---|
+| H1|old_recipe | 5 | 5 | 3250 | 3150 | 3450 |
+| H8|old_recipe | 5 | 5 | 4350 | 4100 | 4600 |
